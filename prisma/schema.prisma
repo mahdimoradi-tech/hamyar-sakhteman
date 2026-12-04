@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  fullName     String   @map("full_name")
+  phoneNumber  String   @unique @map("phone_number")
+  passwordHash String   @map("password_hash")
+  role         String   @default("RESIDENT") // RESIDENT | MANAGER | TECHNICIAN
+  isVerified   Boolean  @default(false) @map("is_verified")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  units        Unit[]
+  tickets      Ticket[]
+
+  @@map("users")
+}
+
+model Unit {
+  id         Int     @id @default(autoincrement())
+  unitNumber String  @map("unit_number")
+  floor      Int
+  blockName  String  @default("بلوک A") @map("block_name")
+  residentId Int     @map("resident_id")
+
+  resident   User     @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  tickets    Ticket[]
+
+  @@map("units")
+}
+
+model Ticket {
+  id           Int      @id @default(autoincrement())
+  trackingCode String   @unique @map("tracking_code")
+  title        String
+  category     String   // ELEVATOR | PLUMBING | ELECTRICAL | BOILER_ROOM
+  description  String
+  status       String   @default("RECEIVED") // RECEIVED | IN_REVIEW | RESOLVED
+  unitId       Int      @map("unit_id")
+  residentId   Int      @map("resident_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  unit         Unit               @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  resident     User               @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  attachments  TicketAttachment[]
+
+  @@map("tickets")
+}
+
+model TicketAttachment {
+  id         Int      @id @default(autoincrement())
+  ticketId   Int      @map("ticket_id")
+  fileUrl    String   @map("file_url")
+  fileType   String   @map("file_type") // IMAGE | VIDEO
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+
+  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@map("ticket_attachments")
+}
