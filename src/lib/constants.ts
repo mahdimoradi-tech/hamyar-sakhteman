@@ -60,3 +60,26 @@ export function normalizeDigits(value: string): string {
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
 }
+
+export const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+export const ALLOWED_UPLOAD_MIME_MAP = {
+  "image/jpeg": { ext: "jpg", fileType: "IMAGE" },
+  "image/png": { ext: "png", fileType: "IMAGE" },
+  "image/webp": { ext: "webp", fileType: "IMAGE" },
+  "video/mp4": { ext: "mp4", fileType: "VIDEO" },
+} as const;
+
+export type AllowedUploadMime = keyof typeof ALLOWED_UPLOAD_MIME_MAP;
+export type AttachmentFileType = "IMAGE" | "VIDEO";
+
+export function formatPersianDateTime(dateInput: Date | string): string {
+  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  return new Intl.DateTimeFormat("fa-IR", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
