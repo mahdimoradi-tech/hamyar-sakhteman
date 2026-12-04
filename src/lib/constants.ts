@@ -43,3 +43,20 @@ export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   IN_REVIEW: "در حال بررسی",
   RESOLVED: "حل‌شده",
 };
+
+export const SESSION_COOKIE_NAME = "hs_session";
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
+export const PHONE_NUMBER_REGEX = /^09\d{9}$/;
+
+export const ROLE_DASHBOARD_ROUTES: Record<UserRole, string> = {
+  RESIDENT: "/resident",
+  MANAGER: "/manager",
+  TECHNICIAN: "/technician",
+};
+
+export function normalizeDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
