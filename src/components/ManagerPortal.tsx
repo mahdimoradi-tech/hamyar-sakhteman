@@ -14,6 +14,7 @@ import {
   Phone,
   RefreshCw,
   ShieldCheck,
+  Truck,
   UserCheck,
   Wrench,
 } from "lucide-react";
@@ -82,6 +83,7 @@ export interface ManagerKpis {
   total: number;
   received: number;
   inReview: number;
+  dispatched: number;
   resolved: number;
 }
 
@@ -101,6 +103,10 @@ const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: "ALL", label: "همه" },
   { value: TICKET_STATUSES.RECEIVED, label: TICKET_STATUS_LABELS.RECEIVED },
   { value: TICKET_STATUSES.IN_REVIEW, label: TICKET_STATUS_LABELS.IN_REVIEW },
+  {
+    value: TICKET_STATUSES.TECHNICIAN_DISPATCHED,
+    label: TICKET_STATUS_LABELS.TECHNICIAN_DISPATCHED,
+  },
   { value: TICKET_STATUSES.RESOLVED, label: TICKET_STATUS_LABELS.RESOLVED },
 ];
 
@@ -271,95 +277,121 @@ export function ManagerPortal({
     >
       {activeTab === "tickets" && (
         <section className="space-y-4 pb-4">
-          {/* 2x2 KPI Grid */}
-          <div className="grid grid-cols-2 gap-2.5">
+          {/* KPI Summary: Total Banner + 2x2 Lifecycle Stages */}
+          <div className="space-y-2.5">
             <button
               type="button"
               onClick={() => setStatusFilter("ALL")}
-              className={`rounded-2xl border bg-white p-3.5 text-right shadow-sm transition-all ${
+              className={`flex w-full items-center justify-between rounded-2xl border bg-white px-4 py-3 text-right shadow-sm transition-all ${
                 statusFilter === "ALL"
                   ? "border-[#2563EB] ring-2 ring-blue-500/15"
                   : "border-slate-200/80 hover:border-slate-300"
               }`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">
-                  کل تیکت‌ها
-                </span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
                   <ClipboardList className="h-4 w-4" />
                 </span>
+                <span className="text-xs font-bold text-slate-700">
+                  کل تیکت‌ها
+                </span>
               </div>
-              <p className="mt-2 text-2xl font-extrabold text-slate-900">
+              <p className="text-2xl font-extrabold text-slate-900">
                 {kpis.total}
               </p>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setStatusFilter(TICKET_STATUSES.RECEIVED)}
-              className={`rounded-2xl border bg-white p-3.5 text-right shadow-sm transition-all ${
-                statusFilter === TICKET_STATUSES.RECEIVED
-                  ? "border-[#2563EB] ring-2 ring-blue-500/15"
-                  : "border-slate-200/80 hover:border-slate-300"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">
-                  جدید
-                </span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-[#2563EB]">
-                  <Clock className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-2 text-2xl font-extrabold text-[#2563EB]">
-                {kpis.received}
-              </p>
-            </button>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setStatusFilter(TICKET_STATUSES.RECEIVED)}
+                className={`rounded-2xl border bg-white p-3.5 text-right shadow-sm transition-all ${
+                  statusFilter === TICKET_STATUSES.RECEIVED
+                    ? "border-[#2563EB] ring-2 ring-blue-500/15"
+                    : "border-slate-200/80 hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500">
+                    {TICKET_STATUS_LABELS.RECEIVED}
+                  </span>
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-[#2563EB]">
+                    <Clock className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 text-2xl font-extrabold text-[#2563EB]">
+                  {kpis.received}
+                </p>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setStatusFilter(TICKET_STATUSES.IN_REVIEW)}
-              className={`rounded-2xl border bg-white p-3.5 text-right shadow-sm transition-all ${
-                statusFilter === TICKET_STATUSES.IN_REVIEW
-                  ? "border-amber-500 ring-2 ring-amber-500/15"
-                  : "border-slate-200/80 hover:border-slate-300"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">
-                  در حال بررسی
-                </span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-                  <Wrench className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-2 text-2xl font-extrabold text-amber-600">
-                {kpis.inReview}
-              </p>
-            </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter(TICKET_STATUSES.IN_REVIEW)}
+                className={`rounded-2xl border bg-white p-3.5 text-right shadow-sm transition-all ${
+                  statusFilter === TICKET_STATUSES.IN_REVIEW
+                    ? "border-amber-500 ring-2 ring-amber-500/15"
+                    : "border-slate-200/80 hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500">
+                    {TICKET_STATUS_LABELS.IN_REVIEW}
+                  </span>
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                    <Wrench className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 text-2xl font-extrabold text-amber-600">
+                  {kpis.inReview}
+                </p>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setStatusFilter(TICKET_STATUSES.RESOLVED)}
-              className={`rounded-2xl border bg-white p-3.5 text-right shadow-sm transition-all ${
-                statusFilter === TICKET_STATUSES.RESOLVED
-                  ? "border-emerald-500 ring-2 ring-emerald-500/15"
-                  : "border-slate-200/80 hover:border-slate-300"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">
-                  حل‌شده
-                </span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                  <CheckCircle2 className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-2 text-2xl font-extrabold text-emerald-600">
-                {kpis.resolved}
-              </p>
-            </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setStatusFilter(TICKET_STATUSES.TECHNICIAN_DISPATCHED)
+                }
+                className={`rounded-2xl border bg-white p-3.5 text-right shadow-sm transition-all ${
+                  statusFilter === TICKET_STATUSES.TECHNICIAN_DISPATCHED
+                    ? "border-indigo-500 ring-2 ring-indigo-500/15"
+                    : "border-slate-200/80 hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500">
+                    {TICKET_STATUS_LABELS.TECHNICIAN_DISPATCHED}
+                  </span>
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                    <Truck className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 text-2xl font-extrabold text-indigo-600">
+                  {kpis.dispatched}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStatusFilter(TICKET_STATUSES.RESOLVED)}
+                className={`rounded-2xl border bg-white p-3.5 text-right shadow-sm transition-all ${
+                  statusFilter === TICKET_STATUSES.RESOLVED
+                    ? "border-emerald-500 ring-2 ring-emerald-500/15"
+                    : "border-slate-200/80 hover:border-slate-300"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500">
+                    {TICKET_STATUS_LABELS.RESOLVED}
+                  </span>
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                    <CheckCircle2 className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 text-2xl font-extrabold text-emerald-600">
+                  {kpis.resolved}
+                </p>
+              </button>
+            </div>
           </div>
 
           {/* Status Filter Pills */}

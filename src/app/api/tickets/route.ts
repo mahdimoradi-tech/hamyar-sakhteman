@@ -6,6 +6,7 @@ import {
   ROLES,
   TICKET_CATEGORIES,
   TICKET_STATUSES,
+  normalizeDigits,
   type TicketCategory,
   type TicketStatus,
 } from "@/lib/constants";
@@ -247,8 +248,17 @@ export async function GET(request: NextRequest) {
     const { searchParams } = request.nextUrl;
     const statusParam = searchParams.get("status")?.trim();
     const categoryParam = searchParams.get("category")?.trim();
+    const queryParam = searchParams.get("q")?.trim();
 
     const where: Prisma.TicketWhereInput = {};
+
+    if (queryParam) {
+      const normalizedCodeQuery = normalizeDigits(queryParam).toUpperCase();
+      where.OR = [
+        { trackingCode: { contains: normalizedCodeQuery } },
+        { title: { contains: queryParam } },
+      ];
+    }
 
     if (statusParam && statusParam !== "ALL") {
       if (!VALID_STATUS_SET.has(statusParam)) {
@@ -284,6 +294,7 @@ export async function GET(request: NextRequest) {
           description: true,
           status: true,
           createdAt: true,
+          updatedAt: true,
           unit: {
             select: {
               id: true,
@@ -319,6 +330,7 @@ export async function GET(request: NextRequest) {
           description: true,
           status: true,
           createdAt: true,
+          updatedAt: true,
           unit: {
             select: {
               id: true,
@@ -380,6 +392,8 @@ export async function GET(request: NextRequest) {
           total,
           received: statusCountMap[TICKET_STATUSES.RECEIVED] ?? 0,
           inReview: statusCountMap[TICKET_STATUSES.IN_REVIEW] ?? 0,
+          dispatched:
+            statusCountMap[TICKET_STATUSES.TECHNICIAN_DISPATCHED] ?? 0,
           resolved: statusCountMap[TICKET_STATUSES.RESOLVED] ?? 0,
         },
         categoryCounts,

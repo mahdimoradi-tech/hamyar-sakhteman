@@ -54,6 +54,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         status: true,
         residentId: true,
         createdAt: true,
+        updatedAt: true,
         unit: {
           select: {
             id: true,
@@ -75,6 +76,23 @@ export async function GET(request: NextRequest, context: RouteContext) {
             fileUrl: true,
             fileType: true,
             uploadedAt: true,
+          },
+        },
+        statusLogs: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            id: true,
+            fromStatus: true,
+            toStatus: true,
+            note: true,
+            createdAt: true,
+            changedBy: {
+              select: {
+                id: true,
+                fullName: true,
+                role: true,
+              },
+            },
           },
         },
       },
