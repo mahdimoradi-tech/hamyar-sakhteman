@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   Building2,
+  ChevronLeft,
   ClipboardList,
   FileImage,
   FilePlus2,
@@ -10,10 +11,12 @@ import {
   Loader2,
   Paperclip,
   RefreshCw,
+  Search,
   Send,
   Trash2,
   UploadCloud,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -32,6 +35,7 @@ import {
   MAX_UPLOAD_SIZE_BYTES,
   TICKET_CATEGORIES,
   formatPersianDateTime,
+  normalizeDigits,
   type AllowedUploadMime,
   type TicketCategory,
 } from "@/lib/constants";
@@ -81,7 +85,11 @@ export function ResidentPortal({
   const [activeTab, setActiveTab] = useState<ResidentTab>(initialTab);
   const [tickets, setTickets] = useState<ResidentTicketItem[]>(initialTickets);
   const [isRefreshingTickets, setIsRefreshingTickets] = useState(false);
-  const [expandedTicketId, setExpandedTicketId] = useState<number | null>(null);
+
+  // Tracking-code search states
+  const [trackingQuery, setTrackingQuery] = useState("");
+  const [isSearchingTracking, setIsSearchingTracking] = useState(false);
+  const [trackingError, setTrackingError] = useState<string | null>(null);
 
   // Form states
   const [category, setCategory] = useState<TicketCategory>(
@@ -167,6 +175,43 @@ export function ResidentPortal({
       }
     } finally {
       setIsRefreshingTickets(false);
+    }
+  }
+
+  async function handleTrackSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSearchingTracking) return;
+
+    setTrackingError(null);
+    const normalizedCode = normalizeDigits(trackingQuery).trim().toUpperCase();
+
+    if (!normalizedCode) {
+      setTrackingError("لطفاً کد رهگیری تیکت را وارد کنید.");
+      return;
+    }
+
+    setIsSearchingTracking(true);
+    try {
+      const response = await fetch(
+        `/api/tickets/track/${encodeURIComponent(normalizedCode)}`,
+        { cache: "no-store" }
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        setTrackingError(data.error ?? "تیکتی با این کد رهگیری یافت نشد.");
+        return;
+      }
+
+      if (data.ticket?.id) {
+        router.push(`/resident/tickets/${data.ticket.id}`);
+      } else {
+        setTrackingError("اطلاعات تیکت یافت نشد.");
+      }
+    } catch {
+      setTrackingError("ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.");
+    } finally {
+      setIsSearchingTracking(false);
     }
   }
 
@@ -452,7 +497,55 @@ export function ResidentPortal({
         </section>
       ) : (
         <section className="space-y-3 pb-4">
-          <div className="flex items-center justify-between">
+          {/* Tracking-Code Search Card (PB07) */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+            <label
+              htmlFor="tracking-code-search"
+              className="mb-2 block text-xs font-bold text-slate-900"
+            >
+              پیگیری با کد رهگیری
+            </label>
+            <form onSubmit={handleTrackSearch} className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  id="tracking-code-search"
+                  type="text"
+                  dir="ltr"
+                  value={trackingQuery}
+                  onChange={(e) => {
+                    setTrackingQuery(e.target.value);
+                    if (trackingError) setTrackingError(null);
+                  }}
+                  placeholder="HS-1405-1286"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pr-9 pl-3 text-left font-mono text-xs font-semibold text-slate-900 uppercase placeholder:font-mono placeholder:text-slate-400 focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-blue-500/15 focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSearchingTracking}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {isSearchingTracking ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <span>پیگیری</span>
+                )}
+              </button>
+            </form>
+
+            {trackingError && (
+              <div
+                role="alert"
+                className="mt-2.5 flex items-start gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700"
+              >
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+                <span>{trackingError}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between pt-1">
             <div>
               <h2 className="text-sm font-bold text-slate-900">تیکت‌های من</h2>
               <p className="text-[11px] text-slate-500">
@@ -497,84 +590,58 @@ export function ResidentPortal({
           ) : (
             <div className="space-y-3">
               {tickets.map((ticket) => {
-                const isExpanded = expandedTicketId === ticket.id;
                 const attachment = ticket.attachments[0];
 
                 return (
-                  <article
+                  <Link
                     key={ticket.id}
-                    className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-colors"
+                    href={`/resident/tickets/${ticket.id}`}
+                    className="block rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all hover:border-blue-300 active:scale-[0.99]"
                   >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedTicketId(isExpanded ? null : ticket.id)
-                      }
-                      className="w-full text-right"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          dir="ltr"
-                          className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-700"
-                        >
-                          {ticket.trackingCode}
-                        </span>
-                        <StatusBadge status={ticket.status} />
-                      </div>
-
-                      <h3 className="mt-2.5 text-sm font-bold text-slate-900">
-                        {ticket.title}
-                      </h3>
-
-                      <p
-                        className={`mt-1 text-xs leading-5 text-slate-600 ${
-                          isExpanded ? "" : "line-clamp-2"
-                        }`}
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        dir="ltr"
+                        className="rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-xs font-bold text-slate-700"
                       >
-                        {ticket.description}
-                      </p>
+                        {ticket.trackingCode}
+                      </span>
+                      <StatusBadge status={ticket.status} />
+                    </div>
 
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                        <div className="flex items-center gap-2">
-                          <CategoryBadge category={ticket.category} />
-                          {attachment && (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                              <Paperclip className="h-3 w-3" />
-                              <span>
-                                {attachment.fileType === "VIDEO"
-                                  ? "ویدئو"
-                                  : "تصویر"}
-                              </span>
+                    <h3 className="mt-2.5 text-sm font-bold text-slate-900">
+                      {ticket.title}
+                    </h3>
+
+                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-600">
+                      {ticket.description}
+                    </p>
+
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <CategoryBadge category={ticket.category} />
+                        {attachment && (
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                            <Paperclip className="h-3 w-3" />
+                            <span>
+                              {attachment.fileType === "VIDEO"
+                                ? "ویدئو"
+                                : "تصویر"}
                             </span>
-                          )}
-                        </div>
-                        <span className="text-[11px] text-slate-400">
-                          {formatPersianDateTime(ticket.createdAt)}
-                        </span>
-                      </div>
-                    </button>
-
-                    {isExpanded && attachment && (
-                      <div className="mt-3 overflow-hidden rounded-xl border border-slate-200/80 bg-slate-50">
-                        {attachment.fileType === "VIDEO" ? (
-                          <video
-                            src={attachment.fileUrl}
-                            controls
-                            playsInline
-                            preload="metadata"
-                            className="max-h-64 w-full bg-black"
-                          />
-                        ) : (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={attachment.fileUrl}
-                            alt={ticket.title}
-                            className="max-h-64 w-full object-contain"
-                          />
+                          </span>
                         )}
                       </div>
-                    )}
-                  </article>
+                      <span className="text-[11px] text-slate-400">
+                        {formatPersianDateTime(ticket.createdAt)}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-end border-t border-slate-100 pt-2.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB]">
+                        <span>پیگیری وضعیت</span>
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </Link>
                 );
               })}
             </div>
