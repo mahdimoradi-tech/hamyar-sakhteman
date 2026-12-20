@@ -27,6 +27,7 @@ import {
   CategoryBadge,
 } from "@/components/CategoryBadge";
 import { MobileShell } from "@/components/MobileShell";
+import { NotificationCenter } from "@/components/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   TICKET_STATUSES,
@@ -261,18 +262,21 @@ export function ManagerPortal({
       subtitle={<span>مدیر ساختمان: {managerName}</span>}
       showLogout
       headerExtra={
-        <button
-          type="button"
-          onClick={refreshAll}
-          disabled={isRefreshing}
-          aria-label="بروزرسانی اطلاعات"
-          title="بروزرسانی"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-50"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
-          />
-        </button>
+        <>
+          <NotificationCenter role="MANAGER" />
+          <button
+            type="button"
+            onClick={refreshAll}
+            disabled={isRefreshing}
+            aria-label="بروزرسانی اطلاعات"
+            title="بروزرسانی"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+            />
+          </button>
+        </>
       }
     >
       {activeTab === "tickets" && (

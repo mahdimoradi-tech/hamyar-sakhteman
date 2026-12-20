@@ -174,6 +174,35 @@ export async function POST(request: NextRequest) {
             },
           });
 
+          // Initial TicketStatusLog entry
+          await tx.ticketStatusLog.create({
+            data: {
+              ticketId: ticket.id,
+              fromStatus: null,
+              toStatus: TICKET_STATUSES.RECEIVED,
+              note: "تیکت توسط ساکن ثبت شد.",
+              changedById: session.userId,
+            },
+          });
+
+          // PB09: Instant NEW_TICKET alert for all MANAGER users
+          const managers = await tx.user.findMany({
+            where: { role: ROLES.MANAGER },
+            select: { id: true },
+          });
+
+          if (managers.length > 0) {
+            await tx.notification.createMany({
+              data: managers.map((manager) => ({
+                userId: manager.id,
+                ticketId: ticket.id,
+                type: "NEW_TICKET",
+                title: "ثبت تیکت خرابی جدید",
+                message: `تیکت جدید ${ticket.trackingCode} توسط واحد ${primaryUnit.unitNumber} ثبت شد: ${ticket.title}`,
+              })),
+            });
+          }
+
           return ticket;
         });
         break;
