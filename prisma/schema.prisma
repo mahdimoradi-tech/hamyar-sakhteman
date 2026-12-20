@@ -16,8 +16,10 @@ model User {
   isVerified   Boolean  @default(false) @map("is_verified")
   createdAt    DateTime @default(now()) @map("created_at")
 
-  units        Unit[]
-  tickets      Ticket[]
+  units         Unit[]
+  tickets       Ticket[]
+  notifications Notification[]
+  statusChanges TicketStatusLog[]
 
   @@map("users")
 }
@@ -41,14 +43,17 @@ model Ticket {
   title        String
   category     String   // ELEVATOR | PLUMBING | ELECTRICAL | BOILER_ROOM
   description  String
-  status       String   @default("RECEIVED") // RECEIVED | IN_REVIEW | RESOLVED
+  status       String   @default("RECEIVED") // RECEIVED | IN_REVIEW | TECHNICIAN_DISPATCHED | RESOLVED
   unitId       Int      @map("unit_id")
   residentId   Int      @map("resident_id")
   createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")
 
-  unit         Unit               @relation(fields: [unitId], references: [id], onDelete: Cascade)
-  resident     User               @relation(fields: [residentId], references: [id], onDelete: Cascade)
-  attachments  TicketAttachment[]
+  unit          Unit               @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  resident      User               @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  attachments   TicketAttachment[]
+  statusLogs    TicketStatusLog[]
+  notifications Notification[]
 
   @@map("tickets")
 }
@@ -63,4 +68,35 @@ model TicketAttachment {
   ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
   @@map("ticket_attachments")
+}
+
+model TicketStatusLog {
+  id          Int      @id @default(autoincrement())
+  ticketId    Int      @map("ticket_id")
+  fromStatus  String?  @map("from_status")
+  toStatus    String   @map("to_status")
+  note        String?
+  changedById Int      @map("changed_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  ticket      Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  changedBy   User     @relation(fields: [changedById], references: [id], onDelete: Cascade)
+
+  @@map("ticket_status_logs")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  ticketId  Int?     @map("ticket_id")
+  type      String   // STATUS_CHANGED | NEW_TICKET
+  title     String
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticket    Ticket?  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
 }

@@ -91,6 +91,7 @@ export default async function ManagerPage({ searchParams }: ManagerPageProps) {
 
   let received = 0;
   let inReview = 0;
+  let dispatched = 0;
   let resolved = 0;
   const categoryCounts: Record<TicketCategory, number> = {
     ELEVATOR: 0,
@@ -102,6 +103,8 @@ export default async function ManagerPage({ searchParams }: ManagerPageProps) {
   for (const ticket of tickets) {
     if (ticket.status === TICKET_STATUSES.RECEIVED) received += 1;
     else if (ticket.status === TICKET_STATUSES.IN_REVIEW) inReview += 1;
+    else if (ticket.status === TICKET_STATUSES.TECHNICIAN_DISPATCHED)
+      dispatched += 1;
     else if (ticket.status === TICKET_STATUSES.RESOLVED) resolved += 1;
 
     if (ticket.category in categoryCounts) {
@@ -146,6 +149,7 @@ export default async function ManagerPage({ searchParams }: ManagerPageProps) {
         total: tickets.length,
         received,
         inReview,
+        dispatched,
         resolved,
       }}
       initialCategoryCounts={categoryCounts}

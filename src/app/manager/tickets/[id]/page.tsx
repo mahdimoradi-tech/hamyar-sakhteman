@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { CategoryBadge } from "@/components/CategoryBadge";
+import { ManagerTicketStatusPanel } from "@/components/ManagerTicketStatusPanel";
 import { MobileShell } from "@/components/MobileShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ROLES, formatPersianDateTime } from "@/lib/constants";
@@ -45,6 +46,7 @@ export default async function ManagerTicketDetailPage({
       description: true,
       status: true,
       createdAt: true,
+      updatedAt: true,
       unit: {
         select: {
           unitNumber: true,
@@ -66,12 +68,34 @@ export default async function ManagerTicketDetailPage({
           uploadedAt: true,
         },
       },
+      statusLogs: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          fromStatus: true,
+          toStatus: true,
+          note: true,
+          createdAt: true,
+          changedBy: {
+            select: {
+              id: true,
+              fullName: true,
+              role: true,
+            },
+          },
+        },
+      },
     },
   });
 
   if (!ticket) {
     notFound();
   }
+
+  const serializedStatusLogs = ticket.statusLogs.map((log) => ({
+    ...log,
+    createdAt: log.createdAt.toISOString(),
+  }));
 
   return (
     <MobileShell
@@ -227,6 +251,13 @@ export default async function ManagerTicketDetailPage({
             </div>
           )}
         </section>
+
+        {/* Status Update & History (PB06) */}
+        <ManagerTicketStatusPanel
+          ticketId={ticket.id}
+          initialStatus={ticket.status}
+          initialStatusLogs={serializedStatusLogs}
+        />
 
         <Link
           href="/manager"

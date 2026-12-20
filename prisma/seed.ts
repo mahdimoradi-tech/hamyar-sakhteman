@@ -68,7 +68,7 @@ async function upsertUserWithUnit(input: SeedUserInput) {
 
 async function main() {
   // 1. Manager
-  await upsertUserWithUnit({
+  const manager = await upsertUserWithUnit({
     fullName: "مهدی مرادی",
     phoneNumber: "09120000001",
     password: "123456",
@@ -125,7 +125,7 @@ async function main() {
     isVerified: true,
   });
 
-  // 7. Sample Tickets
+  // 7. Sample Tickets (covering all 4 lifecycle statuses)
   const tickets = [
     {
       trackingCode: "HS-1405-1042",
@@ -148,6 +148,16 @@ async function main() {
       status: "IN_REVIEW",
     },
     {
+      trackingCode: "HS-1405-1043",
+      unitId: resident1.unit!.id,
+      residentId: resident1.user.id,
+      category: "BOILER_ROOM",
+      title: "تنظیم فشار پمپ موتورخانه",
+      description:
+        "فشار آب گرم واحدهای طبقه چهارم افت کرده و نیاز به بررسی و تنظیم پمپ موتورخانه دارد.",
+      status: "TECHNICIAN_DISPATCHED",
+    },
+    {
       trackingCode: "HS-1405-1039",
       unitId: resident3.unit!.id,
       residentId: resident3.user.id,
@@ -159,8 +169,10 @@ async function main() {
     },
   ];
 
+  const ticketMap = new Map<string, { id: number; residentId: number; trackingCode: string; title: string }>();
+
   for (const ticket of tickets) {
-    await prisma.ticket.upsert({
+    const saved = await prisma.ticket.upsert({
       where: { trackingCode: ticket.trackingCode },
       update: {
         title: ticket.title,
@@ -170,6 +182,190 @@ async function main() {
       },
       create: ticket,
     });
+    ticketMap.set(saved.trackingCode, {
+      id: saved.id,
+      residentId: saved.residentId,
+      trackingCode: saved.trackingCode,
+      title: saved.title,
+    });
+  }
+
+  // 8. Sample Ticket Status Logs (idempotent per ticketId + fromStatus + toStatus)
+  const now = Date.now();
+  const hoursAgo = (hours: number) => new Date(now - hours * 60 * 60 * 1000);
+
+  const statusLogSeeds: Array<{
+    trackingCode: string;
+    fromStatus: string | null;
+    toStatus: string;
+    note: string;
+    changedById: number;
+    createdAt: Date;
+  }> = [
+    // HS-1405-1042 (RECEIVED)
+    {
+      trackingCode: "HS-1405-1042",
+      fromStatus: null,
+      toStatus: "RECEIVED",
+      note: "تیکت توسط ساکن ثبت شد.",
+      changedById: resident1.user.id,
+      createdAt: hoursAgo(2),
+    },
+    // HS-1405-1041 (IN_REVIEW)
+    {
+      trackingCode: "HS-1405-1041",
+      fromStatus: null,
+      toStatus: "RECEIVED",
+      note: "تیکت توسط ساکن ثبت شد.",
+      changedById: resident2.user.id,
+      createdAt: hoursAgo(18),
+    },
+    {
+      trackingCode: "HS-1405-1041",
+      fromStatus: "RECEIVED",
+      toStatus: "IN_REVIEW",
+      note: "بازرسی اولیه محل نشتی در پارکینگ انجام شد و در حال بررسی لوله اصلی هستیم.",
+      changedById: manager.user.id,
+      createdAt: hoursAgo(12),
+    },
+    // HS-1405-1043 (TECHNICIAN_DISPATCHED)
+    {
+      trackingCode: "HS-1405-1043",
+      fromStatus: null,
+      toStatus: "RECEIVED",
+      note: "تیکت توسط ساکن ثبت شد.",
+      changedById: resident1.user.id,
+      createdAt: hoursAgo(26),
+    },
+    {
+      trackingCode: "HS-1405-1043",
+      fromStatus: "RECEIVED",
+      toStatus: "IN_REVIEW",
+      note: "گزارش افت فشار آب گرم بررسی شد و فشارسنج موتورخانه چک گردید.",
+      changedById: manager.user.id,
+      createdAt: hoursAgo(20),
+    },
+    {
+      trackingCode: "HS-1405-1043",
+      fromStatus: "IN_REVIEW",
+      toStatus: "TECHNICIAN_DISPATCHED",
+      note: "تکنسین تأسیسات برای تنظیم فشار پمپ و هواگیری مدار برای ساعت ۱۵ اعزام شد.",
+      changedById: manager.user.id,
+      createdAt: hoursAgo(6),
+    },
+    // HS-1405-1039 (RESOLVED)
+    {
+      trackingCode: "HS-1405-1039",
+      fromStatus: null,
+      toStatus: "RECEIVED",
+      note: "تیکت توسط ساکن ثبت شد.",
+      changedById: resident3.user.id,
+      createdAt: hoursAgo(72),
+    },
+    {
+      trackingCode: "HS-1405-1039",
+      fromStatus: "RECEIVED",
+      toStatus: "IN_REVIEW",
+      note: "لامپ و ترانس راهرو طبقه سوم بررسی شد.",
+      changedById: manager.user.id,
+      createdAt: hoursAgo(60),
+    },
+    {
+      trackingCode: "HS-1405-1039",
+      fromStatus: "IN_REVIEW",
+      toStatus: "TECHNICIAN_DISPATCHED",
+      note: "تکنسین برق جهت تعویض پنل روشنایی هماهنگ شد.",
+      changedById: manager.user.id,
+      createdAt: hoursAgo(48),
+    },
+    {
+      trackingCode: "HS-1405-1039",
+      fromStatus: "TECHNICIAN_DISPATCHED",
+      toStatus: "RESOLVED",
+      note: "چراغ سقفی راهرو طبقه سوم تعویض و روشنایی تست شد.",
+      changedById: manager.user.id,
+      createdAt: hoursAgo(36),
+    },
+  ];
+
+  for (const log of statusLogSeeds) {
+    const ticket = ticketMap.get(log.trackingCode);
+    if (!ticket) continue;
+
+    const existingLog = await prisma.ticketStatusLog.findFirst({
+      where: {
+        ticketId: ticket.id,
+        fromStatus: log.fromStatus,
+        toStatus: log.toStatus,
+      },
+    });
+
+    if (!existingLog) {
+      await prisma.ticketStatusLog.create({
+        data: {
+          ticketId: ticket.id,
+          fromStatus: log.fromStatus,
+          toStatus: log.toStatus,
+          note: log.note,
+          changedById: log.changedById,
+          createdAt: log.createdAt,
+        },
+      });
+    }
+  }
+
+  // 9. Sample Notifications (idempotent per userId + ticketId + type)
+  const receivedTicket = ticketMap.get("HS-1405-1042");
+  const dispatchedTicket = ticketMap.get("HS-1405-1043");
+
+  const notificationSeeds: Array<{
+    userId: number;
+    ticketId: number;
+    type: "NEW_TICKET" | "STATUS_CHANGED";
+    title: string;
+    message: string;
+    isRead: boolean;
+    createdAt: Date;
+  }> = [];
+
+  if (receivedTicket) {
+    notificationSeeds.push({
+      userId: manager.user.id,
+      ticketId: receivedTicket.id,
+      type: "NEW_TICKET",
+      title: "ثبت تیکت خرابی جدید",
+      message: `تیکت جدید ${receivedTicket.trackingCode} توسط واحد 402 ثبت شد: ${receivedTicket.title}`,
+      isRead: false,
+      createdAt: hoursAgo(2),
+    });
+  }
+
+  if (dispatchedTicket) {
+    notificationSeeds.push({
+      userId: resident1.user.id,
+      ticketId: dispatchedTicket.id,
+      type: "STATUS_CHANGED",
+      title: "به‌روزرسانی وضعیت تیکت",
+      message: `وضعیت تیکت ${dispatchedTicket.trackingCode} (${dispatchedTicket.title}) به «اعزام تکنسین» تغییر یافت.`,
+      isRead: false,
+      createdAt: hoursAgo(6),
+    });
+  }
+
+  for (const notif of notificationSeeds) {
+    const existingNotif = await prisma.notification.findFirst({
+      where: {
+        userId: notif.userId,
+        ticketId: notif.ticketId,
+        type: notif.type,
+      },
+    });
+
+    if (!existingNotif) {
+      await prisma.notification.create({
+        data: notif,
+      });
+    }
   }
 
   console.log("Seed completed successfully.");

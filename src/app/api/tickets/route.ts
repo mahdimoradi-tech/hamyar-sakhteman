@@ -6,6 +6,7 @@ import {
   ROLES,
   TICKET_CATEGORIES,
   TICKET_STATUSES,
+  normalizeDigits,
   type TicketCategory,
   type TicketStatus,
 } from "@/lib/constants";
@@ -173,6 +174,35 @@ export async function POST(request: NextRequest) {
             },
           });
 
+          // Initial TicketStatusLog entry
+          await tx.ticketStatusLog.create({
+            data: {
+              ticketId: ticket.id,
+              fromStatus: null,
+              toStatus: TICKET_STATUSES.RECEIVED,
+              note: "تیکت توسط ساکن ثبت شد.",
+              changedById: session.userId,
+            },
+          });
+
+          // PB09: Instant NEW_TICKET alert for all MANAGER users
+          const managers = await tx.user.findMany({
+            where: { role: ROLES.MANAGER },
+            select: { id: true },
+          });
+
+          if (managers.length > 0) {
+            await tx.notification.createMany({
+              data: managers.map((manager) => ({
+                userId: manager.id,
+                ticketId: ticket.id,
+                type: "NEW_TICKET",
+                title: "ثبت تیکت خرابی جدید",
+                message: `تیکت جدید ${ticket.trackingCode} توسط واحد ${primaryUnit.unitNumber} ثبت شد: ${ticket.title}`,
+              })),
+            });
+          }
+
           return ticket;
         });
         break;
@@ -247,8 +277,17 @@ export async function GET(request: NextRequest) {
     const { searchParams } = request.nextUrl;
     const statusParam = searchParams.get("status")?.trim();
     const categoryParam = searchParams.get("category")?.trim();
+    const queryParam = searchParams.get("q")?.trim();
 
     const where: Prisma.TicketWhereInput = {};
+
+    if (queryParam) {
+      const normalizedCodeQuery = normalizeDigits(queryParam).toUpperCase();
+      where.OR = [
+        { trackingCode: { contains: normalizedCodeQuery } },
+        { title: { contains: queryParam } },
+      ];
+    }
 
     if (statusParam && statusParam !== "ALL") {
       if (!VALID_STATUS_SET.has(statusParam)) {
@@ -284,6 +323,7 @@ export async function GET(request: NextRequest) {
           description: true,
           status: true,
           createdAt: true,
+          updatedAt: true,
           unit: {
             select: {
               id: true,
@@ -319,6 +359,7 @@ export async function GET(request: NextRequest) {
           description: true,
           status: true,
           createdAt: true,
+          updatedAt: true,
           unit: {
             select: {
               id: true,
@@ -380,6 +421,8 @@ export async function GET(request: NextRequest) {
           total,
           received: statusCountMap[TICKET_STATUSES.RECEIVED] ?? 0,
           inReview: statusCountMap[TICKET_STATUSES.IN_REVIEW] ?? 0,
+          dispatched:
+            statusCountMap[TICKET_STATUSES.TECHNICIAN_DISPATCHED] ?? 0,
           resolved: statusCountMap[TICKET_STATUSES.RESOLVED] ?? 0,
         },
         categoryCounts,
