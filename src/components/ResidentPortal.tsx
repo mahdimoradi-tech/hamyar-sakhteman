@@ -29,6 +29,7 @@ import {
 import { BottomNav, type BottomNavItem } from "@/components/BottomNav";
 import { CATEGORY_LIST, CategoryBadge } from "@/components/CategoryBadge";
 import { MobileShell } from "@/components/MobileShell";
+import { NotificationCenter } from "@/components/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   ALLOWED_UPLOAD_MIME_MAP,
@@ -276,6 +277,7 @@ export function ResidentPortal({
     <MobileShell
       title={residentName}
       showLogout
+      headerExtra={<NotificationCenter role="RESIDENT" />}
       subtitle={
         unit ? (
           <>
