@@ -43,7 +43,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="fa" dir="rtl" className={vazirmatn.variable}>
-      <body className="min-h-dvh bg-[#F1F5F9] font-sans text-slate-900 antialiased">
+      <body
+        suppressHydrationWarning
+        className="min-h-dvh bg-[#F1F5F9] font-sans text-slate-900 antialiased"
+      >
         <PwaRegister />
         <div className="relative mx-auto min-h-dvh max-w-md bg-[#F8FAFC] pb-20 shadow-sm">
           {children}
