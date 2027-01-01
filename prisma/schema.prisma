@@ -16,6 +16,9 @@ model User {
   isVerified   Boolean  @default(false) @map("is_verified")
   createdAt    DateTime @default(now()) @map("created_at")
 
+  technician    Technician?
+  assignments   WorkOrder[]
+  approvals     RepairReport[]
   units         Unit[]
   tickets       Ticket[]
   notifications Notification[]
@@ -25,14 +28,14 @@ model User {
 }
 
 model Unit {
-  id         Int     @id @default(autoincrement())
-  unitNumber String  @map("unit_number")
+  id         Int    @id @default(autoincrement())
+  unitNumber String @map("unit_number")
   floor      Int
-  blockName  String  @default("بلوک A") @map("block_name")
-  residentId Int     @map("resident_id")
+  blockName  String @default("بلوک A") @map("block_name")
+  residentId Int    @map("resident_id")
 
-  resident   User     @relation(fields: [residentId], references: [id], onDelete: Cascade)
-  tickets    Ticket[]
+  resident User     @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  tickets  Ticket[]
 
   @@map("units")
 }
@@ -41,7 +44,7 @@ model Ticket {
   id           Int      @id @default(autoincrement())
   trackingCode String   @unique @map("tracking_code")
   title        String
-  category     String   // ELEVATOR | PLUMBING | ELECTRICAL | BOILER_ROOM
+  category     String // ELEVATOR | PLUMBING | ELECTRICAL | BOILER_ROOM
   description  String
   status       String   @default("RECEIVED") // RECEIVED | IN_REVIEW | TECHNICIAN_DISPATCHED | RESOLVED
   unitId       Int      @map("unit_id")
@@ -51,6 +54,7 @@ model Ticket {
 
   unit          Unit               @relation(fields: [unitId], references: [id], onDelete: Cascade)
   resident      User               @relation(fields: [residentId], references: [id], onDelete: Cascade)
+  workOrder     WorkOrder?
   attachments   TicketAttachment[]
   statusLogs    TicketStatusLog[]
   notifications Notification[]
@@ -65,7 +69,7 @@ model TicketAttachment {
   fileType   String   @map("file_type") // IMAGE | VIDEO
   uploadedAt DateTime @default(now()) @map("uploaded_at")
 
-  ticket     Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
   @@map("ticket_attachments")
 }
@@ -79,8 +83,8 @@ model TicketStatusLog {
   changedById Int      @map("changed_by_id")
   createdAt   DateTime @default(now()) @map("created_at")
 
-  ticket      Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  changedBy   User     @relation(fields: [changedById], references: [id], onDelete: Cascade)
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  changedBy User   @relation(fields: [changedById], references: [id], onDelete: Cascade)
 
   @@map("ticket_status_logs")
 }
@@ -89,14 +93,52 @@ model Notification {
   id        Int      @id @default(autoincrement())
   userId    Int      @map("user_id")
   ticketId  Int?     @map("ticket_id")
-  type      String   // STATUS_CHANGED | NEW_TICKET
+  type      String // STATUS_CHANGED | NEW_TICKET | ASSIGNED | REPORT_SUBMITTED
   title     String
   message   String
   isRead    Boolean  @default(false) @map("is_read")
   createdAt DateTime @default(now()) @map("created_at")
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ticket    Ticket?  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
   @@map("notifications")
+}
+
+model Technician {
+  userId     Int         @id @map("user_id")
+  specialty  String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workOrders WorkOrder[]
+
+  @@map("technicians")
+}
+
+model WorkOrder {
+  ticketId     Int           @id @map("ticket_id")
+  technicianId Int           @map("technician_id")
+  assignedById Int           @map("assigned_by_id")
+  assignedAt   DateTime      @default(now()) @map("assigned_at")
+  note         String?
+  ticket       Ticket        @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  technician   Technician    @relation(fields: [technicianId], references: [userId])
+  assignedBy   User          @relation(fields: [assignedById], references: [id])
+  report       RepairReport?
+
+  @@index([technicianId])
+  @@map("work_orders")
+}
+
+model RepairReport {
+  ticketId      Int       @id @map("ticket_id")
+  actions       String
+  parts         String
+  costToman     Int       @map("cost_toman")
+  submittedAt   DateTime  @default(now()) @map("submitted_at")
+  confirmedAt   DateTime? @map("confirmed_at")
+  confirmedById Int?      @map("confirmed_by_id")
+  confirmedBy   User?     @relation(fields: [confirmedById], references: [id], onDelete: Restrict)
+  order         WorkOrder @relation(fields: [ticketId], references: [ticketId], onDelete: Cascade)
+
+  @@map("repair_reports")
 }

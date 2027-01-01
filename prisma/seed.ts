@@ -116,14 +116,28 @@ async function main() {
     unit: { unitNumber: "204", floor: 2, blockName: "بلوک A" },
   });
 
-  // 6. Technician
-  await upsertUserWithUnit({
-    fullName: "حسین فنی‌کار",
-    phoneNumber: "09120000006",
-    password: "123456",
-    role: "TECHNICIAN",
-    isVerified: true,
-  });
+  // 6. Technicians
+
+  const crew = [
+    ["حسین فنی‌کار", "09120000006", "BOILER_ROOM"],
+    ["حمید نادری", "09120000007", "PLUMBING"],
+    ["محسن رستمی", "09120000008", "ELECTRICAL"],
+    ["بهنام شریفی", "09120000009", "ELEVATOR"],
+  ];
+  for (const [fullName, phoneNumber, specialty] of crew) {
+    const { user } = await upsertUserWithUnit({
+      fullName,
+      phoneNumber,
+      password: "123456",
+      role: "TECHNICIAN",
+      isVerified: true,
+    });
+    await prisma.technician.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, specialty },
+      update: {},
+    });
+  }
 
   // 7. Sample Tickets (covering all 4 lifecycle statuses)
   const tickets = [
@@ -133,8 +147,7 @@ async function main() {
       residentId: resident1.user.id,
       category: "ELEVATOR",
       title: "توقف کابین در طبقه 4",
-      description:
-        "کابین آسانسور بین طبقه ۳ و ۴ متوقف شده و درب باز نمی‌شود.",
+      description: "کابین آسانسور بین طبقه ۳ و ۴ متوقف شده و درب باز نمی‌شود.",
       status: "RECEIVED",
     },
     {
@@ -143,8 +156,7 @@ async function main() {
       residentId: resident2.user.id,
       category: "PLUMBING",
       title: "نشتی لوله آب پارکینگ",
-      description:
-        "از سقف پارکینگ نزدیک ستون ۴ نشتی آب مداوم وجود دارد.",
+      description: "از سقف پارکینگ نزدیک ستون ۴ نشتی آب مداوم وجود دارد.",
       status: "IN_REVIEW",
     },
     {
@@ -163,23 +175,20 @@ async function main() {
       residentId: resident3.user.id,
       category: "ELECTRICAL",
       title: "خرابی روشنایی راهرو",
-      description:
-        "چراغ سقفی راهرو طبقه سوم خاموش شده و نیاز به تعویض دارد.",
+      description: "چراغ سقفی راهرو طبقه سوم خاموش شده و نیاز به تعویض دارد.",
       status: "RESOLVED",
     },
   ];
 
-  const ticketMap = new Map<string, { id: number; residentId: number; trackingCode: string; title: string }>();
+  const ticketMap = new Map<
+    string,
+    { id: number; residentId: number; trackingCode: string; title: string }
+  >();
 
   for (const ticket of tickets) {
     const saved = await prisma.ticket.upsert({
       where: { trackingCode: ticket.trackingCode },
-      update: {
-        title: ticket.title,
-        category: ticket.category,
-        description: ticket.description,
-        status: ticket.status,
-      },
+      update: {},
       create: ticket,
     });
     ticketMap.set(saved.trackingCode, {
@@ -313,6 +322,44 @@ async function main() {
       });
     }
   }
+
+  const boiler = ticketMap.get("HS-1405-1043")!;
+  const electrician = ticketMap.get("HS-1405-1039")!;
+  for (const [ticket, phoneNumber, age] of [
+    [boiler, "09120000006", 6],
+    [electrician, "09120000008", 48],
+  ] as const) {
+    const technician = await prisma.user.findUniqueOrThrow({
+      where: { phoneNumber },
+    });
+    await prisma.workOrder.upsert({
+      where: { ticketId: ticket.id },
+      update: {},
+      create: {
+        ticketId: ticket.id,
+        technicianId: technician.id,
+        assignedById: manager.user.id,
+        assignedAt: hoursAgo(age),
+        note:
+          ticket === boiler
+            ? "فشار مدار آب گرم را کنترل کنید."
+            : "روشنایی راهرو را بررسی کنید.",
+      },
+    });
+  }
+  await prisma.repairReport.upsert({
+    where: { ticketId: electrician.id },
+    update: {},
+    create: {
+      ticketId: electrician.id,
+      actions: "تعویض چراغ سقفی و آزمایش روشنایی راهرو",
+      parts: "یک عدد پنل سقفی ۱۸ وات",
+      costToman: 420000,
+      submittedAt: hoursAgo(38),
+      confirmedAt: hoursAgo(36),
+      confirmedById: manager.user.id,
+    },
+  });
 
   // 9. Sample Notifications (idempotent per userId + ticketId + type)
   const receivedTicket = ticketMap.get("HS-1405-1042");
