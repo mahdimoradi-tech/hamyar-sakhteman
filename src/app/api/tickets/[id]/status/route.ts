@@ -21,7 +21,7 @@ const updateStatusSchema = z.object({
       TICKET_STATUSES.TECHNICIAN_DISPATCHED,
       TICKET_STATUSES.RESOLVED,
     ],
-    { error: "وضعیت انتخاب‌شده معتبر نیست." }
+    { error: "وضعیت انتخاب‌شده معتبر نیست." },
   ),
   note: z
     .string({ error: "یادداشت مدیر باید متن معتبر باشد." })
@@ -45,14 +45,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     if (!session) {
       return NextResponse.json(
         { error: "احراز هویت انجام نشده است." },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
     if (session.role !== ROLES.MANAGER) {
       return NextResponse.json(
         { error: "فقط مدیر ساختمان مجاز به تغییر وضعیت تیکت است." },
-        { status: 403 }
+        { status: 403 },
       );
     }
 
@@ -61,7 +61,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     if (!Number.isInteger(ticketId) || ticketId <= 0) {
       return NextResponse.json(
         { error: "شناسه تیکت معتبر نیست." },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -74,15 +74,13 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
             parsed.error.issues[0]?.message ??
             "اطلاعات ارسالی برای تغییر وضعیت معتبر نیست.",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const nextStatus: TicketStatus = parsed.data.status;
     const normalizedNote =
-      parsed.data.note && parsed.data.note.length > 0
-        ? parsed.data.note
-        : null;
+      parsed.data.note && parsed.data.note.length > 0 ? parsed.data.note : null;
 
     const updatedTicket = await prisma.$transaction(async (tx) => {
       const currentTicket = await tx.ticket.findUnique({
@@ -93,6 +91,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           title: true,
           status: true,
           residentId: true,
+          workOrder: { select: { ticketId: true } },
         },
       });
 
@@ -100,10 +99,22 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         throw new StatusTransitionError("تیکت مورد نظر یافت نشد.", 404);
       }
 
+      if (
+        currentTicket.status !== nextStatus &&
+        (currentTicket.workOrder ||
+          currentTicket.status === "RESOLVED" ||
+          nextStatus === "TECHNICIAN_DISPATCHED" ||
+          nextStatus === "RESOLVED")
+      ) {
+        throw new StatusTransitionError(
+          "برای اعزام یا بستن تیکت از بخش ارجاع و تأیید گزارش تعمیر استفاده کنید.",
+          409,
+        );
+      }
       if (currentTicket.status === nextStatus && !normalizedNote) {
         throw new StatusTransitionError(
           "وضعیت انتخاب‌شده با وضعیت فعلی یکسان است. در صورت نیاز یادداشتی وارد کنید.",
-          400
+          400,
         );
       }
 
@@ -198,7 +209,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     });
 
     if (!updatedTicket) {
-      throw new StatusTransitionError("خطا در بازیابی تیکت به‌روزرسانی‌شده.", 500);
+      throw new StatusTransitionError(
+        "خطا در بازیابی تیکت به‌روزرسانی‌شده.",
+        500,
+      );
     }
 
     return NextResponse.json(
@@ -207,20 +221,20 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         ticket: updatedTicket,
         statusLogs: updatedTicket.statusLogs,
       },
-      { status: 200 }
+      { status: 200 },
     );
   } catch (error) {
     if (error instanceof StatusTransitionError) {
       return NextResponse.json(
         { error: error.message },
-        { status: error.statusCode }
+        { status: error.statusCode },
       );
     }
 
     console.error("Update ticket status error:", error);
     return NextResponse.json(
       { error: "خطای سرور در به‌روزرسانی وضعیت تیکت رخ داد." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

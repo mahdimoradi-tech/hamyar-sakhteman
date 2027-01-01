@@ -32,7 +32,7 @@ export interface NotificationItem {
 }
 
 interface NotificationCenterProps {
-  role: Extract<UserRole, "RESIDENT" | "MANAGER">;
+  role: UserRole;
 }
 
 const POLL_INTERVAL_MS = 5000;
@@ -150,6 +150,7 @@ export function NotificationCenter({ role }: NotificationCenterProps) {
   const getTicketHref = useCallback(
     (ticketId: number | null) => {
       if (!ticketId) return null;
+      if (role === ROLES.TECHNICIAN) return `/technician/tickets/${ticketId}`;
       return role === ROLES.MANAGER
         ? `/manager/tickets/${ticketId}`
         : `/resident/tickets/${ticketId}`;

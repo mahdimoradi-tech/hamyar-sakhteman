@@ -2,6 +2,7 @@
 
 import {
   AlertCircle,
+  Archive,
   BarChart3,
   Building2,
   CheckCircle2,
@@ -19,6 +20,7 @@ import {
   Wrench,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { BottomNav, type BottomNavItem } from "@/components/BottomNav";
 import {
@@ -97,7 +99,7 @@ interface ManagerPortalProps {
   initialTab?: "tickets" | "units" | "dashboard";
 }
 
-type ManagerTab = "tickets" | "units" | "dashboard";
+type ManagerTab = "tickets" | "units" | "dashboard" | "technicians" | "archive";
 type StatusFilter = "ALL" | TicketStatus;
 
 const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
@@ -119,6 +121,7 @@ export function ManagerPortal({
   initialUnits,
   initialTab = "tickets",
 }: ManagerPortalProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<ManagerTab>(initialTab);
   const [tickets, setTickets] = useState<ManagerTicketItem[]>(initialTickets);
   const [kpis, setKpis] = useState<ManagerKpis>(initialKpis);
@@ -156,6 +159,8 @@ export function ManagerPortal({
         Icon: Building2,
         badgeCount: pendingUnits.length > 0 ? pendingUnits.length : undefined,
       },
+      { id: "technicians", label: "تکنسین‌ها", Icon: Wrench },
+      { id: "archive", label: "بایگانی", Icon: Archive },
       { id: "dashboard", label: "داشبورد", Icon: BarChart3 },
     ],
     [pendingUnits.length]
@@ -761,6 +766,7 @@ export function ManagerPortal({
         items={navItems}
         activeId={activeTab}
         onSelect={(tab) => {
+          if (tab === "archive" || tab === "technicians") return router.push("/manager/" + tab);
           setActiveTab(tab);
         }}
       />

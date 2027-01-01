@@ -62,10 +62,10 @@ export function ManagerTicketStatusPanel({
 }: ManagerTicketStatusPanelProps) {
   const router = useRouter();
   const [currentStatus, setCurrentStatus] = useState<TicketStatus>(
-    normalizeStatus(initialStatus)
+    normalizeStatus(initialStatus),
   );
   const [selectedStatus, setSelectedStatus] = useState<TicketStatus>(
-    normalizeStatus(initialStatus)
+    normalizeStatus(initialStatus),
   );
   const [note, setNote] = useState("");
   const [statusLogs, setStatusLogs] =
@@ -92,7 +92,7 @@ export function ManagerTicketStatusPanel({
     const trimmedNote = note.trim();
     if (selectedStatus === currentStatus && trimmedNote.length === 0) {
       setError(
-        "وضعیت انتخاب‌شده با وضعیت فعلی یکسان است. در صورت نیاز یادداشتی وارد کنید."
+        "وضعیت انتخاب‌شده با وضعیت فعلی یکسان است. در صورت نیاز یادداشتی وارد کنید.",
       );
       return;
     }
@@ -159,7 +159,13 @@ export function ManagerTicketStatusPanel({
               به‌روزرسانی وضعیت تیکت
             </h3>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              تغییر وضعیت به صورت خودکار برای ساکن اعلان ارسال می‌کند.
+              {currentStatus === "RECEIVED"
+                ? "برای ارجاع، ابتدا «در حال بررسی» را ذخیره کنید."
+                : currentStatus === "IN_REVIEW"
+                  ? "برای اعزام، از دکمه ارجاع به تکنسین استفاده کنید."
+                  : currentStatus === "RESOLVED"
+                    ? "رسیدگی به این تیکت تکمیل شده است."
+                    : "تیکت پس از تأیید گزارش تعمیر بسته می‌شود."}
             </p>
           </div>
           <StatusBadge status={currentStatus} />
@@ -185,13 +191,20 @@ export function ManagerTicketStatusPanel({
               return (
                 <button
                   key={statusKey}
+                  disabled={
+                    !isCurrent &&
+                    (statusKey === "TECHNICIAN_DISPATCHED" ||
+                      statusKey === "RESOLVED" ||
+                      currentStatus === "TECHNICIAN_DISPATCHED" ||
+                      currentStatus === "RESOLVED")
+                  }
                   type="button"
                   onClick={() => {
                     setError(null);
                     setSelectedStatus(statusKey);
                   }}
                   aria-pressed={isSelected}
-                  className={`flex flex-col items-start gap-1.5 rounded-xl border p-3 text-right transition-all ${
+                  className={`flex flex-col items-start gap-1.5 rounded-xl border p-3 disabled:opacity-50 text-right transition-all ${
                     isSelected
                       ? `${styles.soft} border-current ring-2 ring-blue-500/15`
                       : "border-slate-200 bg-slate-50/70 text-slate-700 hover:border-slate-300 hover:bg-white"
@@ -205,11 +218,7 @@ export function ManagerTicketStatusPanel({
                           : "bg-slate-200 text-slate-600"
                       }`}
                     >
-                      {isSelected ? (
-                        <Check className="h-3 w-3" />
-                      ) : (
-                        index + 1
-                      )}
+                      {isSelected ? <Check className="h-3 w-3" /> : index + 1}
                     </span>
                     {isCurrent && (
                       <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600">

@@ -1,3 +1,6 @@
+import { RepairDetails } from "@/components/RepairDetails";
+import { primary } from "@/lib/repairs";
+import { UserRoundPlus } from "lucide-react";
 import {
   ArrowRight,
   Building2,
@@ -19,11 +22,13 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "@/lib/session";
 
 interface ManagerTicketDetailPageProps {
+  searchParams: Promise<{ from?: string }>;
   params: Promise<{ id: string }>;
 }
 
 export default async function ManagerTicketDetailPage({
   params,
+  searchParams,
 }: ManagerTicketDetailPageProps) {
   const session = await getServerSession();
   if (!session || session.role !== ROLES.MANAGER) {
@@ -31,6 +36,7 @@ export default async function ManagerTicketDetailPage({
   }
 
   const { id } = await params;
+  const archive = (await searchParams).from === "archive";
   const ticketId = Number(id);
   if (!Number.isInteger(ticketId) || ticketId <= 0) {
     notFound();
@@ -41,6 +47,12 @@ export default async function ManagerTicketDetailPage({
     select: {
       id: true,
       trackingCode: true,
+      workOrder: {
+        include: {
+          report: true,
+          technician: { select: { user: { select: { fullName: true } } } },
+        },
+      },
       title: true,
       category: true,
       description: true,
@@ -105,7 +117,7 @@ export default async function ManagerTicketDetailPage({
           {ticket.trackingCode}
         </span>
       }
-      backHref="/manager"
+      backHref={archive ? "/manager/archive" : "/manager"}
       backLabel="بازگشت به لیست"
       showLogout
     >
@@ -144,6 +156,24 @@ export default async function ManagerTicketDetailPage({
           </div>
         </section>
 
+        {ticket.workOrder ? (
+          <RepairDetails
+            manager
+            name={ticket.workOrder.technician.user.fullName}
+            report={ticket.workOrder.report}
+            assignedAt={ticket.workOrder.assignedAt}
+          />
+        ) : (
+          ["IN_REVIEW", "TECHNICIAN_DISPATCHED"].includes(ticket.status) && (
+            <Link
+              className={primary}
+              href={"/manager/tickets/" + ticket.id + "/assign"}
+            >
+              <UserRoundPlus size={18} />
+              ارجاع به تکنسین
+            </Link>
+          )
+        )}
         {/* Unit & Resident Card */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
           <h3 className="mb-3 text-xs font-bold text-slate-500">
@@ -254,13 +284,14 @@ export default async function ManagerTicketDetailPage({
 
         {/* Status Update & History (PB06) */}
         <ManagerTicketStatusPanel
+          key={ticket.status + "-" + ticket.statusLogs.length}
           ticketId={ticket.id}
           initialStatus={ticket.status}
           initialStatusLogs={serializedStatusLogs}
         />
 
         <Link
-          href="/manager"
+          href={archive ? "/manager/archive" : "/manager"}
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3.5 text-sm font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50"
         >
           <ArrowRight className="h-4 w-4" />
